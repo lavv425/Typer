@@ -79,8 +79,8 @@ import { isEmail, isPort } from '@illavv/run_typer/validators';
 import { arrayOf, objectOf } from '@illavv/run_typer/combinators';
 ```
 
-A schema-validating consumer ships **2.97 KB gzip** instead of the class's
-9.98 KB. `new Typer()` still works exactly as before and remains the
+A schema-validating consumer ships **3.37 KB gzip** instead of the class's
+10.52 KB. `new Typer()` still works exactly as before and remains the
 compatibility path.
 
 Custom aliases become a value instead of instance state:

@@ -11,8 +11,9 @@ import { isEmail, isPort } from '@illavv/run_typer/validators';
 parse({ email: isEmail, port: isPort }, payload);
 ```
 
-Importing one costs about 61 bytes on top of `core` — four of them come to
-328 bytes. Import what you use.
+The first one costs about 230 bytes on top of `core` — that is the shared issue
+and JSON Schema plumbing arriving — and each one after it about 90. Four come
+to roughly 500 bytes. Import what you use.
 
 ## Formats
 

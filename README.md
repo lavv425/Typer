@@ -35,9 +35,9 @@ Three things Typer is good at, and one it is not.
 **The schema reads like the shape it describes.** `{ id: 'number', tags: ['string'] }`
 is the whole declaration, and `Infer<typeof schema>` gives you the type.
 
-**It is small, and you pay for what you use.** Schema validation is 3.35 KB
-gzip; adding a format check costs about 61 bytes. Import four functions, ship
-four functions.
+**It is small, and you pay for what you use.** Schema validation is 3.37 KB
+gzip; the first format check adds about 230 bytes and each one after it about
+90. Import four functions, ship four functions.
 
 **Setup is instant.** Building a schema costs ~1.1 µs — the lowest of the three
 libraries measured, against 5.74 µs for Zod and 3.43 µs for TypeBox.
@@ -88,12 +88,12 @@ works, and is still the easiest way in if you would rather not think about it.
 
 | Import from | For | gzip |
 | --- | --- | ---: |
-| `@illavv/run_typer/core` | `parse`, `safeParse`, `schema`, registries | **3.35 KB** |
-| `@illavv/run_typer/validators` | `isEmail`, `isPort`, `isUUID`, … (44 of them) | 3.93 KB |
-| `@illavv/run_typer/combinators` | `arrayOf`, `objectOf`, `optional`, … | 6.24 KB |
-| `@illavv/run_typer/async` | `parseAsync`, `asyncRefine` | 3.65 KB |
-| `@illavv/run_typer/jit` | `compile` — generated validators, ~4× faster | 4.76 KB |
-| `@illavv/run_typer` | the `Typer` class — everything, on one object | 10.46 KB |
+| `@illavv/run_typer/core` | `parse`, `safeParse`, `schema`, registries | **3.37 KB** |
+| `@illavv/run_typer/validators` | `isEmail`, `isPort`, `isUUID`, … (44 of them) | 3.97 KB |
+| `@illavv/run_typer/combinators` | `arrayOf`, `objectOf`, `optional`, … | 6.27 KB |
+| `@illavv/run_typer/async` | `parseAsync`, `asyncRefine` | 3.66 KB |
+| `@illavv/run_typer/jit` | `compile` — generated validators, ~4× faster | 4.93 KB |
+| `@illavv/run_typer` | the `Typer` class — everything, on one object | 10.52 KB |
 
 Those are whole-entry-point figures; what you ship is what you import.
 `optional` + `arrayOf` on their own come to **0.88 KB**, and a realistic

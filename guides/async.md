@@ -21,8 +21,8 @@ const user = await parseAsync(userSchema, payload);
 `safeParseAsync` is the non-throwing counterpart.
 
 It is a separate entry point on purpose: most schemas are synchronous, and a
-feature should cost only the consumers who use it. Putting this in `core` took
-that bundle from 3.35 KB to 3.94 KB.
+feature should cost only the consumers who use it. Putting this in `core` would
+add about 0.6 KB to that bundle, for every consumer.
 
 ## Async is declared, not detected
 

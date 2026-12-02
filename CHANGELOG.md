@@ -129,7 +129,7 @@ See [MIGRATION.md](./MIGRATION.md#migration-guide-v4x--v50) for the upgrade.
   const user = parse(userSchema, payload);
   ```
 
-  **2.86 KB gzip, against 9.67 KB for the class — 70% smaller**, and under
+  **3.37 KB gzip, against 10.52 KB for the class — 68% smaller**, and under
   `zod/mini` (4.8 KB). The whole API hung off a class instance, so a consumer
   validating one flat schema still shipped every format validator, every
   combinator and the JSON Schema converter; a bundler could not prove otherwise.
@@ -148,9 +148,9 @@ See [MIGRATION.md](./MIGRATION.md#migration-guide-v4x--v50) for the upgrade.
   parse({ email: isEmail, port: isPort }, payload);
   ```
 
-  A validator costs **~61 B on top of `core`** — it carries the JSON Schema
-  fragment that makes it self-describing. All 44 together, without the class,
-  are 3.93 KB.
+  The first validator costs **~230 B on top of `core`** and each one after it
+  ~90 B — it carries the JSON Schema fragment that makes it self-describing.
+  All 44 together, without the class, are 3.97 KB.
 
   43 of them moved; `isArrayOf` stays on the class because it resolves its
   element type through the instance registry. Every one is asserted against the
@@ -160,7 +160,7 @@ See [MIGRATION.md](./MIGRATION.md#migration-guide-v4x--v50) for the upgrade.
   importable one at a time — `optional` + `arrayOf` alone is **0.88 KB**, which
   is the proof the schema compiler drops out when nothing needs it. Async
   validation lives at `/async` rather than in `core`, because putting it in
-  `core` took that bundle from 3.35 to 3.94 KB, and a feature every consumer
+  `core` would add about 0.6 KB to that bundle, and a feature every consumer
   pays for is the problem this release exists to fix.
 
 - **Declarative bounds in type strings**: `'string(3,50)'`, `'number(1,)'`,
@@ -190,7 +190,7 @@ See [MIGRATION.md](./MIGRATION.md#migration-guide-v4x--v50) for the upgrade.
   `InferWith<typeof schema, typeof registry>` reads the alias map off the
   registry value, instead of having it written out by hand.
 
-- **The size budget covers both entry points**, so the 2.86 KB is held by CI
+- **The size budget covers every entry point**, so the 3.37 KB is held by CI
   rather than asserted in a changelog.
 
 ### 🔧 Changed

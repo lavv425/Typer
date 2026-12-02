@@ -72,12 +72,14 @@ built by `npm run build` and measured by `npm run size`:
 | Consumer imports | gzip | vs the class |
 | --- | ---: | ---: |
 | `optional` + `arrayOf` only | **0.88 KB** | −91% |
-| `core` — `parse`, `safeParse`, `schema`, registries | **3.35 KB** | −67% |
-| `core` + `isEmail` + 3 combinators | 4.84 KB | −54% |
-| every validator (44), no class | 3.93 KB | −60% |
-| every combinator, no class | 6.24 KB | −40% |
-| `async` — `parseAsync`, `asyncRefine` | 3.65 KB | |
-| the class | 10.46 KB | — |
+| `core` — `parse`, `safeParse`, `schema`, registries | **3.37 KB** | −68% |
+| `core` + 4 validators | 3.83 KB | −64% |
+| `core` + `isEmail` + 3 combinators | 5.09 KB | −52% |
+| every validator (44), no class | 3.97 KB | −62% |
+| every combinator, no class | 6.27 KB | −40% |
+| `async` — `parseAsync`, `asyncRefine` | 3.66 KB | |
+| `jit` — `compile`, `installJit` | 4.93 KB | |
+| the class | 10.52 KB | — |
 | *(reference)* `zod/mini` | 4.8 KB | |
 
 **The target is met.** A realistic app — schema validation plus a few format
@@ -86,8 +88,9 @@ and the budgets in `scripts/check-bundle-size.mjs` hold every entry point
 there. `optional` + `arrayOf` at 0.88 KB is the proof that the schema
 compiler really does drop out when nothing needs it.
 
-A validator costs **~61 B on top of `core`** — it carries the JSON Schema
-fragment that makes it self-describing.
+The first validator costs **~230 B on top of `core`** — the shared issue and
+JSON Schema plumbing — and each one after it ~90 B, because it carries the JSON
+Schema fragment that makes it self-describing.
 Getting there needed one non-obvious fix: `BUILTIN_CHECKERS` and
 `BUILTIN_PREDICATES` are built by a call expression, which rollup cannot
 prove side-effect-free, so importing a single validator retained all 19
