@@ -1,15 +1,7 @@
 #!/usr/bin/env node
 /**
- * Raised from 9 KB in 4.1: that release added Standard Schema, schema
- * composition, coercion, discriminated unions and JSON Schema output, taking
- * the bundle from 6.7 KB to 9.7 KB gzip.
- *
- * The class gained ~300 B in 5.0, from the 55 methods that now delegate to
- * `Validators/*` and `Combinators/*`. That is overhead a consumer of the class pays
- * for a split they do not use, and it is the honest price of keeping the
- * instance API working unchanged while the implementations move out.
- *
- * @type {Array<{ file: string, budgetGzip: number }>}
+ * Enforces a gzip budget on every published bundle. CI runs it after the
+ * build, and `prepublishOnly` before a publish.
  */
 
 import { gzipSync } from 'node:zlib';
@@ -26,6 +18,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
  * it can be tree-shaken away by a consumer who does not use it — which is the
  * argument for the 5.0 modularization, not a reason to loosen this further.
  *
+ * The class gained ~300 B in 5.0, from the 55 methods that now delegate to
+ * `Validators/*` and `Combinators/*`. That is overhead a consumer of the class
+ * pays for a split they do not use, and it is the honest price of keeping the
+ * instance API working unchanged while the implementations move out.
+ *
  * @type {Array<{ file: string, budgetGzip: number }>}
  */
 const BUDGETS = [
@@ -34,7 +31,7 @@ const BUDGETS = [
     { file: 'dist/Typer.min.js', budgetGzip: 11_264 },
 
     // The `core` entry is the whole argument for the 5.0 split: schema
-    // validation without the class, at 2.86 KB against the class's 9.67 KB.
+    // validation without the class, at 3.37 KB against the class's 10.52 KB.
     // Its budget is deliberately tight — this is the number the split exists
     // to protect, and it has to stay under `zod/mini` (4.8 KB) to be worth
     // making. A change that pushes it up is a change worth arguing for.
@@ -46,9 +43,12 @@ const BUDGETS = [
     { file: 'dist/core.cjs.min.js', budgetGzip: 3_584 },
 
     // Every validator, for a consumer who wants the lot without the class.
-    // One validator on top of `core` costs ~11 B; four cost ~65 B each.
-    { file: 'dist/validators.esm.mjs', budgetGzip: 4_096 },
-    { file: 'dist/validators.cjs.min.js', budgetGzip: 4_096 },
+    // On top of `core` the first validator costs ~230 B and each further one
+    // ~90 B. Raised from 4.00 KB at the 5.0.0 release, which left 30 B of
+    // headroom: the next validator added would have failed the build. 4.25 KB
+    // is room for two or three more, not a licence to stop measuring.
+    { file: 'dist/validators.esm.mjs', budgetGzip: 4_352 },
+    { file: 'dist/validators.cjs.min.js', budgetGzip: 4_352 },
 
     // The combinators, without the class. Larger than the other entries
     // because `objectOf` and `discriminatedUnion` pull the schema compiler —
