@@ -1,7 +1,7 @@
 # Typer 5.0 — plan
 
-> Status: **complete.** All eight steps are implemented on
-> `feat/5.0-modularization`; see §2.1 for what the split measured.
+> Status: **complete, released as 5.0.0.** All eight steps are implemented,
+> plus the `/jit` back end; see §2.1 for what the split measured.
 > Written for the maintainer and contributors, as the follow-up to item 10 of
 > the 4.0.0 audit — the two items that audit explicitly deferred:
 > **P2-7** (modularization) and **P2-4** (async validation).
@@ -283,11 +283,6 @@ the surface becomes:
 - **The runtime split is now the work.** The typing is settled; what remains is
   moving ~3,400 lines without changing behaviour, which the 668-test suite and
   the type-level tests are there to hold.
-- **Two ways to do everything** is a documentation cost. The README has to lead
-  with one — the free functions — and present the class as the compatibility
-  path.
-- **The bundle-size budget must be re-expressed per entry point**, otherwise
-  `npm run size` measures a bundle nobody ships any more.
 
 ---
 
@@ -395,13 +390,19 @@ agreed — worth considering, because the bundle win is the whole point.
 
 ## 7. Open questions
 
-1. **Does the class stay forever, or is it deprecated on a timetable?** The
-   plan assumes forever. Deprecating it would let 6.0 delete the facade.
+1. **Does the class stay forever, or is it deprecated on a timetable?**
+   **Deferred to 6.0.** The class stays through 5.x. It is also still the only
+   home of `pick`/`omit`/`partial`/`merge`, `toJSONSchema` and coercion, so it
+   cannot be deprecated until those have free-function forms.
 2. ~~**Is `createRegistry` the right shape?**~~ **Answered by the spike (§3.4):**
    keep it, and pair it with `createTyper(aliases)` so the registry is bound
    once instead of passed on every call.
-3. **Ship steps 1–4 as 4.2**, or hold everything for one 5.0?
-4. **Is `parseAsync` wanted at all**, or is the service layer the right home?
+3. ~~**Ship steps 1–4 as 4.2**, or hold everything for one 5.0?~~ **One 5.0.**
+   No 4.2 was released, and 4.x receives no further fixes; see
+   `.github/SECURITY.md`.
+4. ~~**Is `parseAsync` wanted at all?**~~ **Shipped, on its own entry point**
+   (`/async`), so it costs nothing to a consumer who does not import it. The
+   guide still recommends the service layer for uniqueness checks.
 
 ---
 
