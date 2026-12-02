@@ -59,6 +59,9 @@ See [MIGRATION.md](./MIGRATION.md#migration-guide-v4x--v50) for the upgrade.
   from configuration or user input, which `checkStructure` documents as a
   supported use.
 
+  **4.x will not receive a fix.** Upgrade to 5.0.0; 4.x is no longer
+  supported.
+
 ### ✨ Added
 
 - **Documentation for AI assistants, shipped in the package.** `llms.txt`

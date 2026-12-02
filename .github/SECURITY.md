@@ -10,12 +10,11 @@ defend against.
 | Version | Supported |
 | --- | --- |
 | 5.0.x | ✅ |
-| 4.1.x | ⚠️ security fixes only |
-| 4.0.x | ❌ |
-| ≤ 3.x | ❌ |
+| ≤ 4.x | ❌ |
 
-Only the latest minor of a supported major receives fixes. Please upgrade
-before reporting a problem you can reproduce only on an older release.
+Only the latest minor of the current major receives fixes. 4.x will not get
+another release, including for the issue below: upgrade to 5.0.0. Please
+upgrade before reporting a problem you can reproduce only on an older release.
 
 ### Known issue in 4.1.1
 
@@ -35,7 +34,9 @@ exploitable through payload data alone. It matters where schemas are built at
 runtime from configuration or user input — which `checkStructure` documents as
 a supported use — because there the schema is attacker-influenced.
 
-If you cannot upgrade to 5.0, avoid building schemas from untrusted input.
+**There is no 4.x fix. Upgrade to 5.0.0.** The upgrade has two breaking
+changes, both covered in [MIGRATION.md](../MIGRATION.md#migration-guide-v4x--v50).
+Until you can upgrade, do not build schemas from untrusted input.
 
 ## Reporting a vulnerability
 
