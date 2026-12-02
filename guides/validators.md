@@ -62,16 +62,21 @@ Produce `too_small` / `too_big` with `minimum` / `maximum`, or
 
 ## Guards and assertions
 
-`is*` guards return a boolean and narrow the type. `as*` assert and return.
+Five guards return a boolean and narrow the type: `isString`, `isNumber`,
+`isBoolean`, `isArray`, `isObject`. The `as*` counterparts assert and return.
 
 ```typescript
 if (isString(value)) value.toUpperCase();   // narrowed
 const name = asString(value);               // or throws
 ```
 
-`isString`, `isNumber`, `isBoolean`, `isArray`, `isObject`, `isPlainObject`,
-`isPromise`, `isInstanceOf(ctor, value)` — and `asString`, `asNumber`,
-`asBoolean`, `asArray`, `asObject`.
+Every other `is*` — `isPlainObject`, `isPromise`, `isInstanceOf(ctor, value)`
+and all the format, number and size validators above — **returns the value or
+throws**, like `as*`. To test one without throwing, ask `safeParse`:
+
+```typescript
+if (safeParse(isEmail, input).success) { … }
+```
 
 `isType(alias, value)` asserts against a built-in alias by name, and accepts an
 array of them.

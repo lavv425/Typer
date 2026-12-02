@@ -43,8 +43,8 @@ distinguishable from "out of range" without parsing prose:
 
 ```typescript
 safeParse({
-    name: (v) => isLength({ min: 3, max: 50 }, v),
-    pin:  (v) => isInRange(1000, 9999, v),
+    name: (v: unknown) => isLength({ min: 3, max: 50 }, v),
+    pin:  (v: unknown) => isInRange(1000, 9999, v),
 }, { name: 'ab', pin: 42 }).issues;
 
 // [{ code: 'too_small', path: 'name', minimum: 3 },
