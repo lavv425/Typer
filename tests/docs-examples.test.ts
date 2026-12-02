@@ -9,7 +9,8 @@ import type { Validator } from '../src/Types/Typer';
 import { issuesOf, validateSync } from './helpers/standard';
 
 /**
- * Every code block in README.md and guides/ that can be executed, executed.
+ * Every code block in README.md, guides/, llms.txt and the 5.0 section of
+ * MIGRATION.md that can be executed, executed.
  *
  * Documentation that does not compile is worse than none: the 4.x README
  * carried five examples calling methods that had been removed, and nothing
@@ -504,5 +505,78 @@ describe('llms.txt — the rules handed to AI assistants', () => {
             deleted: { id: 'string' },
         });
         expect(safeParse(event, { type: 'deleted', id: 'x' }).success).toBe(true);
+    });
+});
+
+describe('MIGRATION.md — v4.x → v5.0', () => {
+    it('§1: every entry point named takes the strict opt-out', () => {
+        const extra = { id: 1, role: 'admin' };
+        expect(() => typer.parse({ id: 'number' }, extra)).toThrow(TyperError);
+        expect(typer.parse({ id: 'number' }, extra, { strict: false })).toEqual(extra);
+        expect(typer.objectOf({ id: 'number' }, { strict: false })(extra)).toEqual(extra);
+        expect(typer.standard({ id: 'number' }, { strict: false })(extra)).toEqual(extra);
+        expect(typer.checkStructure({ id: 'number' }, extra, '', false).isValid).toBe(true);
+
+        const variants = { a: { id: 'number' } };
+        expect(typer.safeParse(typer.discriminatedUnion('type', variants), { type: 'a', id: 1, x: 1 }).success).toBe(false);
+        expect(typer.safeParse(typer.discriminatedUnion('type', variants, { strict: false }), { type: 'a', id: 1, x: 1 }).success).toBe(true);
+    });
+
+    it('§1: strict applies at every depth, and one slot can opt out', () => {
+        const nested = typer.safeParse({ address: { city: 'string' } }, { address: { city: 'x', extra: 1 } });
+        expect(nested.success ? [] : nested.issues.map((i) => i.path)).toEqual(['address.extra']);
+
+        const inArray = typer.safeParse({ items: [{ sku: 'string' }] }, { items: [{ sku: 'x', extra: 1 }] });
+        expect(inArray.success ? [] : inArray.issues.map((i) => i.path)).toEqual(['items[0].extra']);
+
+        const relaxed = { id: 'number', meta: typer.objectOf({ source: 'string' }, { strict: false }) };
+        expect(typer.safeParse(relaxed, { id: 1, meta: { source: 'x', more: 1 } }).success).toBe(true);
+        expect(typer.safeParse(relaxed, { id: 1, meta: { source: 'x' }, more: 1 }).success).toBe(false);
+    });
+
+    it('§2: a validate-style array of types is invalid_schema; the union is the rewrite', () => {
+        const copied = typer.safeParse({ id: ['string', 'number'] } as never, { id: 1 });
+        expect(copied.success).toBe(false);
+        if (copied.success) return;
+        expect(copied.issues[0].code).toBe('invalid_schema');
+
+        expect(typer.safeParse({ id: 'string|number' }, { id: 1 }).success).toBe(true);
+
+        const result = typer.safeParse({ id: 'number' }, { id: 'x' });
+        expect(result.success ? [] : result.issues.map((i) => i.message)).toHaveLength(1);
+    });
+
+    it('§2: assert becomes is, or isType to throw', () => {
+        expect(typer.is(42, 'number')).toBe(true);
+        expect(typer.is('42', 'number')).toBe(false);
+        expect(typer.isType('number', 42)).toBe(42);
+        expect(() => typer.isType('number', '42')).toThrow(TypeError);
+    });
+
+    it('§2: expect becomes argument validation', () => {
+        const double = (x: unknown): number => asNumber(x) * 2;
+        expect(double(3)).toBe(6);
+        expect(() => double('3')).toThrow(TypeError);
+    });
+
+    it('§3: extend becomes createTyper', () => {
+        const positive = (v: unknown): number => {
+            if (typeof v !== 'number' || v <= 0) throw new TypeError('Must be positive');
+            return v;
+        };
+
+        const before = new Typer().extend('positive', positive);
+        expect(before.parse({ qty: 'positive' }, { qty: 2 })).toEqual({ qty: 2 });
+
+        const { parse: after } = createTyper({ positive });
+        expect(after({ qty: 'positive' }, { qty: 2 })).toEqual({ qty: 2 });
+        expect(() => after({ qty: 'positive' }, { qty: -1 })).toThrow(TyperError);
+    });
+
+    it('§4: a slot typed constructor reports unknown_type', () => {
+        const result = safeParse({ role: 'constructor' } as never, { role: 'anything' });
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(result.issues[0].code).toBe('unknown_type');
     });
 });

@@ -50,7 +50,9 @@ const result = typer.checkStructure(dynamicSchema, payload);
 ```
 
 Note its fourth argument is `strictMode`, defaulting to `true` in 5.0 like
-everything else. Pass `false` to accept undeclared keys.
+everything else. Pass `false` to accept undeclared keys. `typer.parse` and
+`typer.safeParse` take the same opt-out as a third argument,
+`{ strict: false }`, like the free functions.
 
 **`typer.validators`.** The `is*`/`as*` methods pre-bound to the instance, so
 they can be passed as values without losing `this`:

@@ -177,8 +177,12 @@ type User = Infer<typeof userSchema>;
 ## Removed in 5.0
 
 `typer.validate`, `typer.assert`, `typer.expect` and the `TyperExpectTypes`
-type no longer exist. Use `safeParse` in place of `validate`. `assert` and
-`expect` have no replacement: use `parse` and let it throw. Code written for
+type no longer exist. Replace `validate` with `safeParse`, rewriting any array of
+types such as `['string', 'number']` as the union `'string|number'`, because in
+a schema an array means "array of". Replace `assert(value, type)` with
+`is(value, type)`, or with `isType(type, value)` to throw. Replace `expect` by
+validating the arguments at the top of the function, for example
+`asNumber(x)`. Code written for
 4.x that relied on extra keys passing needs `{ strict: false }` or a schema
 that declares those keys.
 
