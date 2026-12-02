@@ -1,8 +1,182 @@
 # Migration Guides
 
+- [v4.x → v5.0](#migration-guide-v4x--v50)
 - [v3.x → v4.0](#migration-guide-v3x--v40)
 - [v2.x → v3.0](#migration-guide-v2x--v30)
 
+---
+
+# Migration Guide: v4.x → v5.0
+
+Two breaking changes, one security fix that can change a result, and a new
+way to import that nobody has to adopt.
+
+```bash
+npm install @illavv/run_typer@^5.0.0
+```
+
+Node 20+, as in 4.x. The bundle file names are unchanged.
+
+## 1. Undeclared keys are now rejected
+
+The big one. `parse`, `safeParse`, `objectOf`, `standard`,
+`discriminatedUnion` and `checkStructure` now reject a key the schema does not
+declare, and so do the new `parseAsync`, `safeParseAsync` and `compile`:
+
+```typescript
+typer.parse({ id: 'number' }, { id: 1, role: 'admin' });
+// 5.0: throws — unexpected_key at "role"
+// 4.x: returned the object unchanged
+```
+
+This is the audit's P0-2 option (a). 4.1 shipped option (b) and stripped
+`__proto__`, `constructor` and `prototype`; this closes the rest, so
+`success: true` now means the object has the keys the schema declares and no
+others — which is what it always looked like it promised.
+
+**To keep 4.x behaviour**, opt out explicitly:
+
+```typescript
+typer.parse(schema, payload, { strict: false });
+typer.objectOf(schema, { strict: false });
+typer.standard(schema, { strict: false });
+typer.discriminatedUnion('type', variants, { strict: false });
+typer.checkStructure(schema, payload, '', false);   // fourth argument
+```
+
+It applies at every depth: nested objects and objects inside arrays are strict
+too, and the error path says where (`address.extra`, `items[0].extra`).
+`{ strict: false }` covers the whole call. To relax a single nested object and
+keep the rest strict, wrap that slot:
+
+```typescript
+typer.parse({ id: 'number', meta: typer.objectOf({ source: 'string' }, { strict: false }) }, payload);
+```
+
+**To adopt it**, declare the keys you actually receive. A payload with extra
+keys is usually either a schema that has drifted from the API, or data you did
+not mean to accept.
+
+Dangerous keys are still *stripped* rather than reported, so a payload carrying
+only `__proto__` stays valid.
+
+`toJSONSchema` follows suit and emits `additionalProperties: false`, because the
+emitted schema has to say what validation actually does.
+
+## 2. `expect`, `validate` and `assert` were removed
+
+They predated `parse`/`safeParse` and duplicated them with weaker typing:
+`validate` returned untyped strings, `assert` only logged a warning, and
+`expect` type-checked function arguments at runtime with no compile-time
+counterpart. The `TyperExpectTypes` type is gone with them.
+
+### `validate` → `safeParse`
+
+```typescript
+// before
+const errors = typer.validate({ id: 'number' }, payload);
+if (errors.length) { /* strings */ }
+
+// after
+const result = typer.safeParse({ id: 'number' }, payload);
+if (!result.success) {
+    result.issues;   // { code, path, message, expected, received }
+}
+```
+
+Two differences to watch for when converting a `validate` schema:
+
+- **An array meant "one of these types" in `validate`.** In a schema it means
+  "an array of", and holds exactly one element. Rewrite
+  `{ id: ['string', 'number'] }` as `{ id: 'string|number' }`. Copied as-is,
+  it is reported as `invalid_schema`.
+- **`validate` ignored keys the schema did not mention**; `safeParse` rejects
+  them. Pass `{ strict: false }` to keep that.
+
+If you need the old list of strings, it is
+`result.success ? [] : result.issues.map((i) => i.message)`.
+
+### `assert` → `is`
+
+`assert` ran exactly the check `is` runs, with the arguments in the same
+order, and logged a warning instead of returning the answer:
+
+```typescript
+// before
+typer.assert(value, 'number');
+
+// after: decide what a failure means
+if (!typer.is(value, 'number')) {
+    logger.warn('expected a number', { received: typeof value });
+}
+
+// or throw, with the type narrowed — note the reversed argument order
+const n = typer.isType('number', value);
+```
+
+### `expect` → validate the arguments yourself
+
+There is no replacement for wrapping a function. Validate at the top of the
+function instead, where TypeScript can see the result:
+
+```typescript
+// before
+const double = typer.expect((x: number) => x * 2, { paramTypes: ['number'], returnType: ['number'] });
+
+// after
+const double = (x: unknown): number => asNumber(x) * 2;
+```
+
+`checkStructure` **stays**: it is the documented escape hatch for schemas built
+at runtime.
+
+## 3. Optional: import only what you use
+
+Nothing to change, but the reason 5.0 exists. The library is now reachable in
+pieces:
+
+```typescript
+import { parse, safeParse, schema } from '@illavv/run_typer/core';
+import { isEmail, isPort } from '@illavv/run_typer/validators';
+import { arrayOf, objectOf } from '@illavv/run_typer/combinators';
+```
+
+A schema-validating consumer ships **3.37 KB gzip** instead of the class's
+10.52 KB. `new Typer()` still works exactly as before and remains the
+compatibility path.
+
+Custom aliases become a value instead of instance state:
+
+```typescript
+const positive = (v: unknown): number => {
+    if (typeof v !== 'number' || v <= 0) throw new TypeError('Must be positive');
+    return v;
+};
+
+// before
+const typer = new Typer().extend('positive', positive);
+typer.parse({ qty: 'positive' }, payload);
+
+// after, without the class
+import { createTyper } from '@illavv/run_typer/core';
+
+const { parse } = createTyper({ positive });
+parse({ qty: 'positive' }, payload);
+```
+
+`pick`, `omit`, `partial`, `merge`, `toJSONSchema` and `coerce` have no free
+form yet; keep using them on the class. Two entry points are new rather than
+split out: `/async` for `parseAsync` and `asyncRefine`, and `/jit` for
+generated validators. See the [guides](guides/).
+
+## 4. A slot typed `constructor` now fails
+
+Through 4.1.1, a schema slot whose type string was `constructor` found
+`Object.prototype.constructor` by inheritance and **accepted any value**. It
+now reports `unknown_type`, as any unregistered alias does. If a schema of
+yours names `constructor` as a type, it was never checking that field; replace
+it with the type you meant. Details in
+[SECURITY.md](.github/SECURITY.md#known-issue-in-411).
 ---
 
 # Migration Guide: v3.x → v4.0
