@@ -83,8 +83,9 @@ Keys the schema does not declare are **rejected by default**. Pass
 
 ## What to import
 
-Four entry points, each independent. The `Typer` class is still there, still
-works, and is still the easiest way in if you would rather not think about it.
+Five entry points, each independent, plus the `Typer` class — still there,
+still working, and still the easiest way in if you would rather not think about
+it.
 
 | Import from | For | gzip |
 | --- | --- | ---: |
@@ -123,7 +124,7 @@ parse({ contacts: arrayOf(objectOf({ email: isEmail })) }, payload);
 | [Generated validators](guides/jit.md) | `compile`, for when 4x matters more than `unsafe-eval` |
 | [Performance](guides/performance.md) | Where Typer wins, where it does not, and why |
 
-The generated API reference lives in `docs/` after `npm run docs`, and covers all five entry points.
+The generated API reference lives in `docs/` after `npm run docs`, and covers every entry point and the class.
 
 ## Upgrading from 4.x
 

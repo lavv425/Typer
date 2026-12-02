@@ -142,13 +142,15 @@ It is a cost, not a leak — the cache is a `WeakMap`.
 
 ## Deriving one schema from another
 
-```typescript
-import { pick, omit, partial, merge } from '@illavv/run_typer';
+These live on the class — there is no free-function form yet:
 
-const publicUser  = pick(userSchema, ['id', 'name']);
-const createUser  = omit(userSchema, ['id']);
-const patchUser   = partial(omit(userSchema, ['id']));
-const timestamped = merge(userSchema, { createdAt: 'date' });
+```typescript
+import typer from '@illavv/run_typer';
+
+const publicUser  = typer.pick(userSchema, ['id', 'name']);
+const createUser  = typer.omit(userSchema, ['id']);
+const patchUser   = typer.partial(typer.omit(userSchema, ['id']));
+const timestamped = typer.merge(userSchema, { createdAt: 'date' });
 ```
 
 All four return a new schema and leave the source untouched. `merge` lets the
