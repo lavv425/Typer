@@ -20,27 +20,27 @@ This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participatin
 
 ### 🐛 Reporting Bugs
 
-- Use our [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.yml)
+- Use our [Bug Report template](ISSUE_TEMPLATE/bug_report.yml)
 - Search existing issues first to avoid duplicates
 - Include a minimal reproduction case
 - Provide all requested information
 
 ### ✨ Suggesting Features
 
-- Use our [Feature Request template](.github/ISSUE_TEMPLATE/feature_request.yml)
+- Use our [Feature Request template](ISSUE_TEMPLATE/feature_request.yml)
 - Explain the use case and benefits
 - Consider backwards compatibility
 - Provide API design suggestions
 
 ### 📚 Improving Documentation
 
-- Use our [Documentation Issue template](.github/ISSUE_TEMPLATE/documentation.yml)
+- Use our [Documentation Issue template](ISSUE_TEMPLATE/documentation.yml)
 - Fix typos, improve examples, or add missing information
 - Ensure examples are tested and work correctly
 
 ### ❓ Asking Questions
 
-- Use our [Question template](.github/ISSUE_TEMPLATE/question.yml)
+- Use our [Question template](ISSUE_TEMPLATE/question.yml)
 - Check existing documentation and issues first
 - Provide context about what you're trying to achieve
 
@@ -48,9 +48,8 @@ This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participatin
 
 ### Prerequisites
 
-- Node.js 16.x or higher
-- npm 7.x or higher
-- TypeScript 5.x knowledge
+- Node.js 20 or higher
+- npm 10 or higher
 
 ### Setup Steps
 
@@ -70,10 +69,13 @@ This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participatin
    npm run build
    ```
 
-4. **Run Tests**
+4. **Run the Checks**
    ```bash
+   npm run lint
+   npm run typecheck
    npm test
-   npm run test:coverage
+   npm run test:dist
+   npm run size
    ```
 
 ### Project Structure
@@ -81,17 +83,30 @@ This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participatin
 ```
 typer/
 ├── src/
-│   ├── Typer.ts              # Main class
-│   └── Types/                # Type definitions
-├── tests/                    # Comprehensive test suite
-├── docs/                     # Generated documentation
-├── dist/                     # Built files
-└── .github/                  # GitHub templates
+│   ├── core.ts, validators.ts, combinators.ts, async.ts, jit.ts
+│   │                         # subpath entry points, bundled independently
+│   ├── index.ts, Typer.ts    # the Typer class: a facade over the modules
+│   ├── Core/                 # schema compiler, parse, registries, async, code generator
+│   ├── Validators/           # format, number, size and guard validators
+│   ├── Combinators/          # arrayOf, objectOf, unions, transforms, …
+│   ├── Utils/, Types/, Errors/, Constants/
+├── tests/                    # Jest suites; tests/types/ holds the type-level suite
+├── guides/                   # user documentation, published with the package
+├── llms.txt                  # rules for AI assistants; llms-full.txt is generated
+├── benchmarks/               # npm run bench
+└── scripts/                  # size budgets, alias rewriting, llms-full.txt
 ```
+
+[`CLAUDE.md`](../CLAUDE.md) lists the rules that are not obvious from the code.
+They apply whether or not you use an assistant.
 
 ## 🧪 Testing
 
-We maintain **96.97% test coverage**. All contributions must include tests.
+Coverage floors of 97% for lines, statements and functions and 89% for branches
+are enforced by `jest.config.js`. All contributions must include tests.
+
+Every runnable snippet in the README, the guides and `llms.txt` is executed by
+`tests/docs-examples.test.ts`. If you change an example, change its test.
 
 ### Running Tests
 
@@ -178,7 +193,7 @@ We use [Conventional Commits](https://conventionalcommits.org/):
 
 ### Pull Request Template
 
-Please use our [Pull Request template](.github/pull_request_template.md) and:
+Please use our [Pull Request template](pull_request_template.md) and:
 
 - Link to related issues
 - Describe what changes were made
@@ -197,10 +212,11 @@ Please use our [Pull Request template](.github/pull_request_template.md) and:
 
 ### Code Style
 
-- Use Prettier for formatting (configuration in `.prettierrc`)
-- Follow ESLint rules (configuration in `.eslintrc`)
-- Use meaningful variable and function names
-- Add JSDoc comments for public methods
+- Four-space indentation and semicolons. There is no formatter, so match the
+  surrounding code.
+- `npm run lint` must pass. The ESLint config is `eslint.config.mjs`.
+- Import through the `@/` alias for the `src` root, not relative paths.
+- Add JSDoc comments for every exported symbol.
 
 ### API Design Principles
 
@@ -219,9 +235,12 @@ Releases are managed by maintainers:
    - `MINOR`: New features (backwards compatible)
    - `PATCH`: Bug fixes
 
-2. **Release Notes**: Generated from conventional commits
+2. **Release Notes**: Written in `CHANGELOG.md` as changes land, under the
+   topmost heading
 
-3. **NPM Publish**: Automated through GitHub Actions
+3. **npm Publish**: Run by a maintainer. `prepublishOnly` runs lint,
+   typecheck, the full test suite, `test:dist` and the size budgets, and blocks
+   the publish if any of them fail
 
 ## 🏷️ Issue Labels
 
@@ -238,7 +257,7 @@ Releases are managed by maintainers:
 
 - 📖 Read the [documentation](https://lavv425.github.io/Typer/)
 - 💬 Join [GitHub Discussions](https://github.com/lavv425/Typer/discussions)
-- ❓ Create a [Question issue](.github/ISSUE_TEMPLATE/question.yml)
+- ❓ Create a [Question issue](ISSUE_TEMPLATE/question.yml)
 
 ## 🙏 Recognition
 
