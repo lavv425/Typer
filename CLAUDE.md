@@ -18,10 +18,10 @@ For working **on** the library. To learn how to **use** it, read
 | `npm run llms` | regenerates `llms-full.txt` from `llms.txt`, the README and the guides |
 | `npm run bench` | benchmarks in `benchmarks/bench.ts` |
 
-`prepublishOnly` runs all of them except `bench`. CI runs the tests on Node
-20/22/24, a build, the coverage floors and the size budgets, but not lint,
-typecheck or `test:dist`, so run those before pushing. ts-jest does not fail on
-type errors in test files; only `npm run typecheck` catches them.
+`prepublishOnly` runs all of them except `bench`. CI runs lint and typecheck,
+the tests on Node 20/22/24 followed by a build and the published-bundle suite,
+the coverage floors and the size budgets. ts-jest does not fail on type errors
+in test files; only `npm run typecheck` catches them.
 
 ## Layout
 
