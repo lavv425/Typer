@@ -1090,6 +1090,9 @@ export class Typer<TRegistry extends TypeRegistry = {}> {
      * app.post('/u', (req) => typer.parse({ id: 'number' }, req.body)); // recompiles
      * ```
      *
+     * Undeclared keys are rejected; pass `{ strict: false }` with a schema to
+     * accept them, as 4.x did.
+     *
      * @example
      * const user = typer.parse(
      *   { id: 'number', name: 'string', email: 'string?' },
@@ -1099,9 +1102,9 @@ export class Typer<TRegistry extends TypeRegistry = {}> {
      */
     public parse<K extends TypeKey>(types: K | readonly K[], value: unknown): TypeMap[K];
     public parse<T>(validator: Validator<T>, value: unknown): T;
-    public parse<const S extends ValidateSchema<S, KnownAlias<TRegistry>>>(schema: S, value: unknown): Infer<S, TRegistry>;
+    public parse<const S extends ValidateSchema<S, KnownAlias<TRegistry>>>(schema: S, value: unknown, options?: { strict?: boolean }): Infer<S, TRegistry>;
     public parse<T>(types: string | readonly string[], value: unknown): T;
-    public parse(typesOrSchemaOrValidator: unknown, value: unknown): unknown {
+    public parse(typesOrSchemaOrValidator: unknown, value: unknown, options: { strict?: boolean } = {}): unknown {
         if (typeof typesOrSchemaOrValidator === "function") {
             return (typesOrSchemaOrValidator as Validator<unknown>)(value);
         }
@@ -1112,7 +1115,7 @@ export class Typer<TRegistry extends TypeRegistry = {}> {
             return this.isType(typesOrSchemaOrValidator as string[], value);
         }
         if (typesOrSchemaOrValidator !== null && typeof typesOrSchemaOrValidator === "object") {
-            const issues = this.getCompiledChecker(typesOrSchemaOrValidator as Record<string, unknown>, true)(value, '');
+            const issues = this.getCompiledChecker(typesOrSchemaOrValidator as Record<string, unknown>, options.strict !== false)(value, '');
             if (issues.length > 0) {
                 throw new TyperError(formatIssues(issues), issues);
             }
@@ -1122,9 +1125,9 @@ export class Typer<TRegistry extends TypeRegistry = {}> {
     }
 
     /**
-     * Validates `value` without throwing. Same input shapes as {@link parse}.
-     * Returns a discriminated union: `{ success: true, data }` or
-     * `{ success: false, error }`.
+     * Validates `value` without throwing. Same input shapes and options as
+     * {@link parse}. Returns a discriminated union: `{ success: true, data }` or
+     * `{ success: false, issues, error }`.
      *
      * @example
      * const result = typer.safeParse(
@@ -1139,15 +1142,15 @@ export class Typer<TRegistry extends TypeRegistry = {}> {
      */
     public safeParse<K extends TypeKey>(types: K | readonly K[], value: unknown): ParseResult<TypeMap[K]>;
     public safeParse<T>(validator: Validator<T>, value: unknown): ParseResult<T>;
-    public safeParse<const S extends ValidateSchema<S, KnownAlias<TRegistry>>>(schema: S, value: unknown): ParseResult<Infer<S, TRegistry>>;
+    public safeParse<const S extends ValidateSchema<S, KnownAlias<TRegistry>>>(schema: S, value: unknown, options?: { strict?: boolean }): ParseResult<Infer<S, TRegistry>>;
     public safeParse<T>(types: string | readonly string[], value: unknown): ParseResult<T>;
-    public safeParse(typesOrSchemaOrValidator: unknown, value: unknown): ParseResult<unknown> {
+    public safeParse(typesOrSchemaOrValidator: unknown, value: unknown, options: { strict?: boolean } = {}): ParseResult<unknown> {
         // Schema fast path: report the failure instead of throwing it and
         // catching it one frame later. For safeParse a mismatch is an expected
         // outcome, and building an Error — its stack capture in particular — is
         // by far the most expensive part of a failed validation.
         if (typesOrSchemaOrValidator !== null && typeof typesOrSchemaOrValidator === "object" && !Array.isArray(typesOrSchemaOrValidator)) {
-            const issues = this.getCompiledChecker(typesOrSchemaOrValidator as Record<string, unknown>, true)(value, '');
+            const issues = this.getCompiledChecker(typesOrSchemaOrValidator as Record<string, unknown>, options.strict !== false)(value, '');
             return issues.length === 0
                 ? { success: true, data: value }
                 : failure(issues);

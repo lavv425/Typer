@@ -90,6 +90,18 @@ describe('opting out restores 4.x behaviour', () => {
         expect(run().success).toBe(true);
     });
 
+    it('the class parse and safeParse take the same option', () => {
+        // The class is the compatibility path, so it is where a 4.x consumer
+        // looks for the opt-out first. Without the option a third argument was
+        // ignored at runtime and the call stayed strict.
+        const payload = withExtra();
+        expect(typer.parse(userSchema, payload, { strict: false })).toBe(payload);
+        expect(typer.safeParse(userSchema, withExtra(), { strict: false }).success).toBe(true);
+
+        expect(() => typer.parse(userSchema, withExtra())).toThrow(TyperError);
+        expect(typer.safeParse(userSchema, withExtra(), { strict: true }).success).toBe(false);
+    });
+
     it('checkStructure accepts them with the flag off', () => {
         expect(typer.checkStructure(userSchema, withExtra(), '', false).isValid).toBe(true);
     });
