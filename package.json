@@ -46,7 +46,12 @@
     },
     "files": [
         "dist",
-        "src"
+        "src",
+        "guides",
+        "MIGRATION.md",
+        "CHANGELOG.md",
+        "llms.txt",
+        "llms-full.txt"
     ],
     "scripts": {
         "lint": "eslint .",
@@ -59,6 +64,7 @@
         "test:types": "tsc -p tsconfig.typetest.json",
         "bench": "tsc -p tsconfig.bench.json && node scripts/resolve-aliases.mjs .bench .bench/src .js && node .bench/benchmarks/bench.js",
         "size": "node scripts/check-bundle-size.mjs",
+        "llms": "node scripts/build-llms.mjs",
         "build": "rollup -c && node scripts/resolve-aliases.mjs dist dist .d.ts",
         "docs": "npx typedoc",
         "build:docs": "rollup -c && node scripts/resolve-aliases.mjs dist dist .d.ts && npx typedoc",

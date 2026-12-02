@@ -113,6 +113,12 @@ describe('published package manifest', () => {
             // step-debugging for every consumer.
             expect(manifest.files).toEqual(expect.arrayContaining(['dist', 'src']));
         });
+
+        it('publishes the documentation the README links to', () => {
+            // Without these, the README's links are dead inside node_modules
+            // and an AI assistant reading the package sees only the README.
+            expect(manifest.files).toEqual(expect.arrayContaining(['guides', 'MIGRATION.md', 'llms.txt', 'llms-full.txt']));
+        });
     });
 
     describe('legacy entry points', () => {

@@ -124,6 +124,12 @@ parse({ contacts: arrayOf(objectOf({ email: isEmail })) }, payload);
 | [Generated validators](guides/jit.md) | `compile`, for when 4x matters more than `unsafe-eval` |
 | [Performance](guides/performance.md) | Where Typer wins, where it does not, and why |
 
+**Using an AI assistant?** Point it at [`llms.txt`](llms.txt): the rules for
+writing correct Typer code, and the places where habits from Zod or Typer 4.x
+go wrong. [`llms-full.txt`](llms-full.txt) adds every guide in one file. Both
+ship in the package, so an assistant working in your project can read them from
+`node_modules/@illavv/run_typer/`.
+
 The generated API reference lives in `docs/` after `npm run docs`, and covers every entry point and the class.
 
 ## Upgrading from 4.x

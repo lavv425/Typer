@@ -1,0 +1,243 @@
+# Typer (`@illavv/run_typer`)
+
+> A TypeScript validation library where the schema is a plain object and the
+> type is inferred from it. `{ id: 'number', tags: ['string'] }` is the whole
+> declaration; a misspelled type like `'nubmer'` is a compile error. Version
+> 5.x, Node 20+, one dependency (`tslib`), ESM and CommonJS.
+
+This file is for AI coding assistants. It covers what you need to write correct
+Typer code, and the places where assumptions carried over from Zod, Yup or
+Typer 4.x produce code that does not compile or does the wrong thing.
+`llms-full.txt`, next to this file, adds the README and every guide.
+
+## Which import
+
+New code should import from the subpath entry points. Each one is
+independent and tree-shakes; the class pulls in everything (10.5 KB gzip).
+
+| Need | Import from |
+| --- | --- |
+| `parse`, `safeParse`, `schema`, `createTyper`, `createRegistry`, `TyperError`, `Infer`, `InferWith` | `@illavv/run_typer/core` |
+| `isEmail`, `isURL`, `isUUID`, `isPort`, `isInRange`, `isLength`, `isOneOf`, `matches`, `isString`, `asString`, … | `@illavv/run_typer/validators` |
+| `arrayOf`, `objectOf`, `optional`, `nullable`, `union`, `literal`, `record`, `tuple`, `refine`, `transform`, `withDefault`, `lazy`, `instanceOf`, `discriminatedUnion`, `standard` | `@illavv/run_typer/combinators` |
+| `parseAsync`, `safeParseAsync`, `asyncRefine` | `@illavv/run_typer/async` |
+| `compile`, `installJit`, `canGenerate` | `@illavv/run_typer/jit` |
+| `Typer` class, or the shared instance as the default export | `@illavv/run_typer` |
+
+These exist **only on the class**: `pick`, `omit`, `partial`, `merge`,
+`toJSONSchema`, `coerce.number` / `.boolean` / `.date`,
+`checkStructure`, `registerType`, `extend`, `is`, `isArrayOf`. Reach them with
+`import typer from '@illavv/run_typer'` or `new Typer()`. If a codebase already
+uses the class everywhere, follow it; the methods take the same arguments as the
+free functions.
+
+## Schema syntax
+
+```ts
+import { parse, safeParse, schema } from '@illavv/run_typer/core';
+import type { Infer } from '@illavv/run_typer/core';
+import { isEmail } from '@illavv/run_typer/validators';
+
+const userSchema = schema({
+    id:      'number',                 // type string
+    email:   isEmail,                  // validator function
+    name:    'string(2,50)',           // bound: 2 to 50 characters
+    note:    'string?',                // absent, null, or a string
+    role:    'string|number',          // union
+    tags:    ['string'],               // array: exactly one element definition
+    address: { city: 'string' },       // nested schema
+    items:   [{ sku: 'string', qty: 'number(1,)' }],
+});
+
+type User = Infer<typeof userSchema>;
+```
+
+- Built-in types: `string`, `number`, `boolean`, `bigint`, `symbol`,
+  `undefined`, `null`, `array`, `object`, `date`, `regex`, `map`, `set`,
+  `function`, `json`, `array_buffer`, `data_view`, `typed_array`, `dom`. Short
+  aliases exist (`str`, `num`, `bool`, `arr`, `obj`, …). Case and surrounding
+  whitespace are ignored.
+- Bounds are written into the type string: `'string(3,50)'` and `'array(,10)'`
+  bound the length, `'number(1,)'` bounds the value. Either end may be left out.
+  In a union the bound applies to the alternative it is written on.
+- An array slot holds exactly one element definition: a type string, a nested
+  schema or a validator.
+
+## Rules
+
+1. **Undeclared keys are rejected by default.** This changed in 5.0. A key that
+   is not in the schema produces an `unexpected_key` issue. Pass
+   `{ strict: false }` to `parse`, `safeParse`, `objectOf`, `compile` or
+   `standard` to accept extra keys. `__proto__`, `constructor` and `prototype`
+   are stripped silently rather than reported.
+
+2. **`'string?'` means absent *or `null`*,** and infers `{ note?: string | null }`.
+   For "absent or `undefined`" use the `optional(validator)` combinator, which
+   infers `T | undefined`.
+
+3. **There are no builder chains.** Do not write `.min()`, `.max()`,
+   `.optional()`, `.email()` or `z.object()`. Constraints go in the type string
+   (`'string(3,50)'`), formats are validator functions (`email: isEmail`), and
+   optionality is the `?` marker or `optional(...)`.
+
+4. **Declare schemas once, at module scope.** Compiled checkers are cached by
+   object identity. A schema literal written inside a request handler is a new
+   object on every call and is recompiled every time, about 10× slower. The
+   same applies to `compile()` from `/jit`: call it once and keep the result.
+
+5. **A validator is `(value: unknown) => T`.** It returns the value, or throws.
+   Any function of that shape fits a schema slot. Most `is*` functions are
+   validators in this sense, not boolean checks: `isEmail(x)` returns `x` or
+   throws, so it cannot go in an `if`. Only `isString`, `isNumber`,
+   `isBoolean`, `isArray` and `isObject` return a boolean and narrow the type.
+   To test any other validator without throwing, use
+   `safeParse(validator, value).success`.
+
+   Validators that take parameters put **the value last**, so wrap them in a
+   schema slot, and annotate the parameter: a schema slot gives a lambda no
+   contextual type, so a bare `(v) =>` is an implicit `any` under `strict`.
+
+   ```ts
+   schema({
+       pin:  (v: unknown) => isInRange(1000, 9999, v),
+       name: (v: unknown) => isLength({ min: 3, max: 50 }, v),
+       kind: (v: unknown) => isOneOf(['a', 'b'], v),
+       code: (v: unknown) => matches(/^[A-Z]+$/, v),
+   });
+   ```
+
+   Usually `literal('a', 'b')` or a bound in the type string is simpler.
+
+6. **Branch on `issue.code` and `issue.path`, never on `message`.** Codes:
+   `invalid_type`, `missing_key`, `unknown_type`, `invalid_schema`,
+   `unexpected_key`, `too_small` (with `minimum`), `too_big` (with `maximum`),
+   `invalid_format`, `dangerous_key`, `custom`. Paths look like
+   `address.city`, `tags[2]` or `items[0].qty`; an empty path means the root.
+   Validation collects every issue rather than stopping at the first.
+
+7. **`parse` throws a `TyperError`** (a subclass of `TypeError`) carrying
+   `.issues`, and `.flatten()` returns a map from path to messages. **`safeParse`
+   returns `{ success: true, data }` or `{ success: false, issues, error }`.**
+   Read `issues`: `error` is built lazily, and building it captures a stack trace.
+
+8. **An unknown type alias is a compile error, by design.** Fix the spelling, or
+   register the alias. Never cast the schema to `any` or `as never` to silence
+   it, because that also turns off type inference. Custom aliases, without the
+   class:
+
+   ```ts
+   const { parse, schema, registry } = createTyper({
+       positive: (v: unknown): number => {
+           if (typeof v !== 'number' || v <= 0) throw new TypeError('Must be positive');
+           return v;
+       },
+   });
+   ```
+
+   Or `createRegistry({...})` and pass `{ registry }` to each call. On the class,
+   use `typer.extend('positive', fn)`, which returns the instance re-typed.
+
+9. **Async checks must be declared.** Wrap them with
+   `asyncRefine(baseValidator, async (v) => boolean, message)` and validate with
+   `parseAsync` / `safeParseAsync` from `/async`. A plain `async` function in a
+   slot is not detected. `parse` refuses a schema containing `asyncRefine` and
+   names the slot. Uniqueness checks often belong in the service layer instead.
+
+10. **Transforms write back into the input object.** When a slot's validator
+    returns a different value (`transform`, `coerce.*`, `withDefault`, a custom
+    alias that converts), `parse` stores that value in the object it was given
+    and returns the same object. Clone first if the caller's object must not
+    change.
+
+11. **Standard Schema** (tRPC, Hono, TanStack, Nuxt): pass `standard(schema)`
+    from `/combinators`, or any `objectOf(...)`. No adapter is needed. It is
+    synchronous.
+
+12. **JSON Schema / OpenAPI**: `typer.toJSONSchema(schema)`, on the class. A
+    validator you wrote becomes `{}`. Pass `{ unrepresentable: 'throw' }` in a
+    build step to fail instead.
+
+13. **`/jit` generates code with `new Function`.** It needs a
+    Content-Security-Policy that allows `unsafe-eval`. Under a stricter policy
+    it falls back to the normal back end, and `compiled.generated` is `false`.
+    Applications may call `installJit()` once at startup; **libraries must never
+    call it**, because it changes the behaviour of the whole process.
+
+14. **Smaller traps.** `isObject(null)` is `true`. `isPlainObject` rejects `null`
+    and class instances, and it throws rather than returning `false`. `isJWT` checks the token's shape only and
+    does not verify the signature. `isPositiveNumber` accepts `0`. Messages never
+    contain the rejected value. It is on `issue.value`, and `standard()` drops it.
+
+15. **Schemas built at runtime** (from config or a CMS) cannot be checked at
+    compile time. Use `typer.checkStructure(schema, value)`, which returns
+    `{ isValid, errors, issues }`; its fourth argument is `strictMode` and
+    defaults to `true`. Never build a schema from untrusted input on a version
+    below 5.0. Through 4.1.1, a slot typed `constructor` accepted any value.
+
+## Removed in 5.0
+
+`typer.validate`, `typer.assert`, `typer.expect` and the `TyperExpectTypes`
+type no longer exist. Use `safeParse` in place of `validate`. `assert` and
+`expect` have no replacement: use `parse` and let it throw. Code written for
+4.x that relied on extra keys passing needs `{ strict: false }` or a schema
+that declares those keys.
+
+## Common tasks
+
+```ts
+// HTTP handler: hoisted schema, structured 400 on failure.
+const createUser = schema({ email: isEmail, name: 'string(1,100)' });
+
+app.post('/users', (req, res) => {
+    const result = safeParse(createUser, req.body);
+    if (!result.success) {
+        return res.status(400).json({ issues: result.issues });
+    }
+    return service.create(result.data);
+});
+
+// Field errors for a form.
+try {
+    parse(createUser, formData);
+} catch (e) {
+    if (e instanceof TyperError) {
+        showErrors(e.flatten());   // { 'name': ['Expected "name" to have length >= 1, got 0'] }
+    }
+}
+
+// Query strings: coercion lives on the class.
+import typer from '@illavv/run_typer';
+const query = typer.parse({ page: typer.coerce.number, archived: typer.coerce.boolean }, req.query);
+
+// Tagged payloads: the discriminant is read once and narrows the result.
+const event = discriminatedUnion('type', {
+    created: { id: 'string', at: 'date' },
+    deleted: { id: 'string' },
+});
+
+// Recursive shapes need lazy().
+type Node = { name: string; children?: Node[] };
+const node: Validator<Node> = lazy(() => objectOf({
+    name: 'string',
+    children: optional(arrayOf(node)),
+}) as Validator<Node>);
+```
+
+## Docs
+
+- [README](README.md): overview, install, entry points, sizes
+- [Schemas](guides/schemas.md): type strings, optionality, bounds, nesting, strict mode, composition, custom aliases
+- [Validators](guides/validators.md): formats, numbers, sizes, guards, coercion
+- [Combinators](guides/combinators.md): `arrayOf`, `objectOf`, unions, discriminated unions, `transform`, `lazy`, registries
+- [Errors](guides/errors.md): issue codes, paths, `TyperError`, sensitive values
+- [Async validation](guides/async.md): `asyncRefine`, `parseAsync`
+- [Standard Schema](guides/standard-schema.md): tRPC, Hono, TanStack, Nuxt
+- [JSON Schema](guides/json-schema.md): `toJSONSchema` for OpenAPI
+- [The Typer class](guides/class.md): the instance API and when to use it
+- [Generated validators](guides/jit.md): `compile`, `installJit`, CSP
+
+## Optional
+
+- [Migration guide](MIGRATION.md): 4.x → 5.0 and older
+- [Performance](guides/performance.md): benchmarks against Zod and TypeBox, bundle sizes
+- [Changelog](CHANGELOG.md)

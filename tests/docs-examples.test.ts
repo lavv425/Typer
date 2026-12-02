@@ -1,6 +1,6 @@
 import { parse, safeParse, schema, createTyper, createRegistry, TyperError } from '../src/core';
 import type { Infer, InferWith } from '../src/core';
-import { isEmail, isPort, isString, asString, asNumber, isLength, isInRange } from '../src/validators';
+import { isEmail, isPort, isString, asString, asNumber, isLength, isInRange, isOneOf, matches, isObject, isPlainObject, isPositiveNumber } from '../src/validators';
 import { arrayOf, objectOf, optional, literal, record, tuple, transform, lazy, discriminatedUnion, standard } from '../src/combinators';
 import { parseAsync, safeParseAsync, asyncRefine } from '../src/async';
 import { compile, canGenerate, installJit } from '../src/jit';
@@ -404,5 +404,105 @@ describe('guides/jit.md — installJit', () => {
 
         const stopSlow = installJit({ threshold: 200 });
         stopSlow();
+    });
+});
+
+describe('llms.txt — the rules handed to AI assistants', () => {
+    it('rule 1: undeclared keys are rejected unless strict is off', () => {
+        const result = safeParse({ id: 'number' }, { id: 1, role: 'admin' });
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(result.issues[0]).toMatchObject({ code: 'unexpected_key', path: 'role' });
+
+        expect(safeParse({ id: 'number' }, { id: 1, role: 'admin' }, { strict: false }).success).toBe(true);
+        expect(standard({ id: 'number' }, { strict: false })({ id: 1, role: 'admin' })).toEqual({ id: 1, role: 'admin' });
+    });
+
+    it('rule 2: a ? slot accepts absent and null', () => {
+        expect(safeParse({ note: 'string?' }, {}).success).toBe(true);
+        expect(safeParse({ note: 'string?' }, { note: null }).success).toBe(true);
+        expect(safeParse({ note: 'string?' }, { note: 1 }).success).toBe(false);
+    });
+
+    it('rule 5: parameterised validators take the value last', () => {
+        const s = schema({
+            pin: (v: unknown) => isInRange(1000, 9999, v),
+            name: (v: unknown) => isLength({ min: 3, max: 50 }, v),
+            kind: (v: unknown) => isOneOf(['a', 'b'], v),
+            code: (v: unknown) => matches(/^[A-Z]+$/, v),
+        });
+        expect(safeParse(s, { pin: 4242, name: 'Ada', kind: 'a', code: 'AB' }).success).toBe(true);
+        expect(safeParse(s, { pin: 1, name: 'Ada', kind: 'c', code: 'ab' }).success).toBe(false);
+    });
+
+    it('rule 7: safeParse failures carry issues and a lazy error', () => {
+        const result = safeParse({ id: 'number' }, { id: 'x' });
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(result.issues).toHaveLength(1);
+        expect(result.error).toBeInstanceOf(TyperError);
+        expect(result.error).toBeInstanceOf(TypeError);
+    });
+
+    it('rule 8: createTyper returns the registry for other entry points', () => {
+        const { parse: bound, registry } = createTyper({
+            positive: (v: unknown): number => {
+                if (typeof v !== 'number' || v <= 0) throw new TypeError('Must be positive');
+                return v;
+            },
+        });
+        expect(bound({ qty: 'positive' }, { qty: 2 })).toEqual({ qty: 2 });
+        expect(objectOf({ qty: 'positive' }, { registry })({ qty: 3 })).toEqual({ qty: 3 });
+    });
+
+    it('rule 9: parse refuses an asyncRefine slot', () => {
+        const unique = asyncRefine(isEmail, async () => true, 'taken');
+        expect(() => parse({ email: unique }, { email: 'a@b.co' })).toThrow(/parseAsync/);
+    });
+
+    it('rule 10: a transforming slot writes back into the input object', () => {
+        const input = { slug: '  Hello  ' };
+        const out = parse({ slug: transform(asString, (s) => s.trim()) }, input);
+        expect(input.slug).toBe('Hello');
+        expect(out).toBe(input);
+    });
+
+    it('rule 14: the smaller traps', () => {
+        expect(isObject(null)).toBe(true);
+        expect(() => isPlainObject(null)).toThrow(TypeError);
+        expect(isPositiveNumber(0)).toBe(0);
+    });
+
+    it('rule 5: only five is* functions are boolean guards', () => {
+        expect(isString(1)).toBe(false);
+        expect(() => isEmail('nope')).toThrow(TyperError);
+        expect(safeParse(isEmail, 'nope').success).toBe(false);
+        expect(safeParse(isEmail, 'a@b.co').success).toBe(true);
+    });
+
+    it('rule 15: checkStructure is strict by default', () => {
+        const result = typer.checkStructure({ id: 'number' }, { id: 1, extra: true });
+        expect(result.isValid).toBe(false);
+        expect(typer.checkStructure({ id: 'number' }, { id: 1, extra: true }, '', false).isValid).toBe(true);
+    });
+
+    it('common tasks: flatten, coercion and the discriminated union', () => {
+        const createUser = schema({ email: isEmail, name: 'string(1,100)' });
+        try {
+            parse(createUser, { email: 'a@b.co', name: '' });
+            throw new Error('unreachable');
+        } catch (e) {
+            expect(e).toBeInstanceOf(TyperError);
+            expect(Object.keys((e as TyperError).flatten())).toEqual(['name']);
+        }
+
+        const query = typer.parse({ page: typer.coerce.number, archived: typer.coerce.boolean }, { page: '2', archived: 'false' });
+        expect(query).toEqual({ page: 2, archived: false });
+
+        const event = discriminatedUnion('type', {
+            created: { id: 'string', at: 'date' },
+            deleted: { id: 'string' },
+        });
+        expect(safeParse(event, { type: 'deleted', id: 'x' }).success).toBe(true);
     });
 });
